@@ -159,6 +159,46 @@ npm test && npm run build
 - Note which OS (`Windows` / `macOS`) you tested on, and include screenshots or recordings for UI changes.
 - For larger changes or new features, consider opening an issue first to discuss the approach.
 
+## 🏷️ Releasing (Maintainers)
+
+terX's built-in updater checks GitHub `releases/latest` for `v<version>` tags and matching platform artifacts (`terX-v<version>-macos-<arch>.zip` and `terX-v<version>-win-<arch>.exe`).
+
+1. **Bump the version** in `package.json` (e.g. `1.1.3` → `1.1.4`) and sync `package-lock.json`:
+
+   ```bash
+   npm version 1.1.4 --no-git-tag-version
+   ```
+
+2. **Verify tests and builds**:
+
+   ```bash
+   npm test && npm run build
+   ```
+
+3. **Build platform artifacts** (outputs to `dist/`):
+
+   ```bash
+   # macOS (.dmg and .zip)
+   npm run build:mac
+
+   # Windows (.exe setup and portable)
+   npm run build:setup
+   npm run build:portable
+   ```
+
+4. **Commit and push the git tag**:
+
+   ```bash
+   git add package.json package-lock.json
+   git commit -m "chore: release v1.1.4"
+   git tag -a v1.1.4 -m "Release v1.1.4"
+   git push origin main --follow-tags
+   ```
+
+5. **Publish the GitHub Release**:
+   - Create a new release on GitHub targeting tag `v1.1.4`.
+   - Upload the generated artifacts from `dist/` (keep the `terX-v1.1.4-...` filenames intact so auto-update downloads match).
+
 ## 👨‍💻 Developer
 
 **Rahul R**  
