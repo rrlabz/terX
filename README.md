@@ -57,11 +57,27 @@ To run the application locally with hot-reloading (Vite + Electron):
 
 ```bash
 npm start
+# or
+npm run start:dev
+```
+
+### Testing
+
+Run the unit test suite (Vitest):
+
+```bash
+npm test
 ```
 
 ### Building for Production
 
-To compile the application into a standalone executable:
+To compile the renderer and Electron TypeScript bundles:
+
+```bash
+npm run build
+```
+
+To package standalone executables:
 
 ```bash
 # Windows
@@ -95,11 +111,53 @@ terX was built from the ground up to handle your server credentials responsibly.
 
 ## 🛠️ Tech Stack
 
-- **Framework:** Electron 33
+- **Framework:** Electron 42
 - **Frontend:** React 18, Vite 8, TypeScript
-- **Terminal:** `@xterm/xterm` with `@xterm/addon-fit`
-- **Process Management:** `node-pty` (using prebuilt binaries to bypass Windows C++ compilation hell)
+- **Terminal:** `@xterm/xterm` (v6) with `@xterm/addon-fit`
+- **Testing:** Vitest
+- **Process Management:** `node-pty` (using prebuilt binaries to bypass Windows C++ compilation)
 - **Cryptography:** Node `crypto` module + Electron `safeStorage`
+
+## 🤝 Contributing
+
+Contributions, bug reports, and feature requests are welcome!
+
+### 1. Fork & Clone
+
+```bash
+git clone https://github.com/<your-username>/terX.git
+cd terX
+npm install
+```
+
+### 2. Create a Branch
+
+```bash
+git checkout -b fix/your-change-name
+# or
+git checkout -b feat/your-feature-name
+```
+
+### 3. Make Your Changes
+
+- Run the app in dev mode with `npm run start:dev`.
+- Keep Electron IPC channels explicitly whitelisted in `src/preload/index.ts`.
+- Never log decrypted passwords, passphrases, or private key contents.
+- Add or update unit tests under `src/shared/__tests__/` when modifying shared utilities.
+
+### 4. Verify Before Opening a PR
+
+Ensure all tests and both production builds pass:
+
+```bash
+npm test && npm run build
+```
+
+### 5. Submit a Pull Request
+
+- Open a pull request against `main` with a clear summary of the problem and solution.
+- Note which OS (`Windows` / `macOS`) you tested on, and include screenshots or recordings for UI changes.
+- For larger changes or new features, consider opening an issue first to discuss the approach.
 
 ## 👨‍💻 Developer
 
