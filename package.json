@@ -1,6 +1,6 @@
 {
   "name": "terx",
-  "version": "1.1.5",
+  "version": "1.1.6",
   "description": "terX SSH client",
   "main": "dist/main/index.js",
   "homepage": "./",
@@ -29,6 +29,7 @@
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.11.0",
+    "@xterm/addon-webgl": "^0.19.0",
     "@xterm/xterm": "^6.0.0",
     "electron-is-dev": "^2.0.0",
     "node-pty": "^1.1.0",

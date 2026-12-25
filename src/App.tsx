@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import './App.css';
 import ConnectionManager from './components/ConnectionManager';
 import TerminalTabs from './components/TerminalTabs';
+import { subscribeAllTerminalData } from './components/terminalEvents';
 import { sanitizeTerminalPreview } from './shared/terminal-utils';
 import type { ConnectionProfile, ShutdownStatePayload } from './shared/types';
 
@@ -20,9 +21,10 @@ const App: React.FC = () => {
   const [activeTabs, setActiveTabs] = useState<Map<string, ConnectionProfile>>(new Map());
   const [selectedTab, setSelectedTab] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const tabPreviewTextRef = useRef<Record<string, string>>({});
   const tabPreviewRawRef = useRef<Record<string, string>>({});
   const [sidebarWidth, setSidebarWidth] = useState<number>(MIN_SIDEBAR_WIDTH);
+  const sidebarRef = useRef<HTMLDivElement>(null);
+  const pendingSidebarWidthRef = useRef<number>(MIN_SIDEBAR_WIDTH);
   const [isResizingSidebar, setIsResizingSidebar] = useState(false);
   const [isSidebarHidden, setIsSidebarHidden] = useState(false);
   const [isWindowMaximized, setIsWindowMaximized] = useState(false);
@@ -47,7 +49,10 @@ const App: React.FC = () => {
   // Stable getter callbacks for preview data. TerminalTabs calls these
   // on-demand (ghost tooltip render) instead of receiving the full data
   // objects as props that would trigger re-renders on every terminal event.
-  const getPreviewText = useCallback((tabId: string) => tabPreviewTextRef.current[tabId] || '', []);
+  const getPreviewText = useCallback((tabId: string) => {
+    const raw = tabPreviewRawRef.current[tabId];
+    return raw ? sanitizeTerminalPreview(raw).slice(-1600) : '';
+  }, []);
   const getPreviewRaw = useCallback((tabId: string) => tabPreviewRawRef.current[tabId] || '', []);
 
   const showToast = useCallback((type: AppToast['type'], message: string) => {
@@ -64,11 +69,7 @@ const App: React.FC = () => {
 
   useEffect(() => {
     if (initTasksCompleted.connections && initTasksCompleted.settings && initTasksCompleted.windowState) {
-      // Add a tiny artificial delay so it doesn't just flash for 10ms on fast computers
-      const minDisplayTimer = window.setTimeout(() => {
-        setShowLaunchSplash(false);
-      }, 600);
-      return () => window.clearTimeout(minDisplayTimer);
+      setShowLaunchSplash(false);
     }
   }, [initTasksCompleted]);
 
@@ -178,26 +179,15 @@ const App: React.FC = () => {
   }, [loadConnections]);
 
   useEffect(() => {
-    const handleTerminalData = (_event: any, payload: any) => {
-      if (!payload?.tabId || typeof payload?.data !== 'string') {
-        return;
+    return subscribeAllTerminalData((tabId, data) => {
+      // Write to ref instead of state and defer sanitization until a tab is hovered.
+      if (data.length >= 8000) {
+        tabPreviewRawRef.current[tabId] = data.slice(-8000);
+      } else {
+        const prevRaw = tabPreviewRawRef.current[tabId] || '';
+        tabPreviewRawRef.current[tabId] = (prevRaw + data).slice(-8000);
       }
-
-      // Write to refs instead of state.  Terminal data events fire hundreds
-      // of times per second; triggering React re-renders from each one was
-      // the main cause of sluggishness on slower machines.  The preview data
-      // is only consumed on-demand by the ghost tooltip via getter callbacks.
-      const prevText = tabPreviewTextRef.current[payload.tabId] || '';
-      tabPreviewTextRef.current[payload.tabId] = sanitizeTerminalPreview(prevText + payload.data).slice(-1600);
-
-      const prevRaw = tabPreviewRawRef.current[payload.tabId] || '';
-      tabPreviewRawRef.current[payload.tabId] = (prevRaw + payload.data).slice(-8000);
-    };
-
-    const cleanup = window.electron?.ipcRenderer.on('terminal:data', handleTerminalData);
-    return () => {
-      cleanup?.();
-    };
+    });
   }, []);
 
   useEffect(() => {
@@ -209,12 +199,18 @@ const App: React.FC = () => {
       return;
     }
 
+    pendingSidebarWidthRef.current = sidebarWidth;
+
     const handleMouseMove = (event: MouseEvent) => {
       const nextWidth = Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, event.clientX));
-      setSidebarWidth(nextWidth);
+      pendingSidebarWidthRef.current = nextWidth;
+      if (sidebarRef.current) {
+        sidebarRef.current.style.width = `${nextWidth}px`;
+      }
     };
 
     const handleMouseUp = () => {
+      setSidebarWidth(pendingSidebarWidthRef.current);
       setIsResizingSidebar(false);
     };
 
@@ -225,7 +221,7 @@ const App: React.FC = () => {
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
     };
-  }, [isResizingSidebar, isSidebarHidden]);
+  }, [isResizingSidebar, isSidebarHidden, sidebarWidth]);
 
   useEffect(() => {
     const handleGlobalKeyDown = (event: KeyboardEvent) => {
@@ -317,9 +313,7 @@ const App: React.FC = () => {
       return newTabs;
     });
 
-    // Clean preview refs.
-    const { [tabId]: _t, ...restText } = tabPreviewTextRef.current;
-    tabPreviewTextRef.current = restText;
+    // Clean preview ref.
     const { [tabId]: _r, ...restRaw } = tabPreviewRawRef.current;
     tabPreviewRawRef.current = restRaw;
 
@@ -345,7 +339,6 @@ const App: React.FC = () => {
     // Update UI immediately so all tabs disappear at once.
     setActiveTabs(new Map());
     setSelectedTab(null);
-    tabPreviewTextRef.current = {};
     tabPreviewRawRef.current = {};
     setShowCloseAllConfirm(false);
 
@@ -604,6 +597,7 @@ const App: React.FC = () => {
         {!isSidebarHidden && (
           <>
             <div
+              ref={sidebarRef}
               className="sidebar"
               style={{
                 width: `${sidebarWidth}px`,

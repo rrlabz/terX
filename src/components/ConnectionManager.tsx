@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ConnectionProfile } from '../../utils/encryption';
 import ConnectionForm from './ConnectionForm';
 
@@ -77,50 +77,54 @@ const ConnectionManager: React.FC<ConnectionManagerProps> = ({
     setLocalConnections(connections);
   }, [connections]);
 
-  const groupedConnections = localConnections.reduce(
-    (acc, conn) => {
+  const orderedGroups = useMemo(() => {
+    const grouped = localConnections.reduce(
+      (acc, conn) => {
+        const group = conn.group || 'Ungrouped';
+        if (!acc[group]) acc[group] = [];
+        acc[group].push(conn);
+        return acc;
+      },
+      {} as Record<string, ConnectionProfile[]>
+    );
+
+    const groupOrder = localConnections.reduce((acc, conn) => {
       const group = conn.group || 'Ungrouped';
-      if (!acc[group]) acc[group] = [];
-      acc[group].push(conn);
+      if (!acc.includes(group)) {
+        acc.push(group);
+      }
       return acc;
-    },
-    {} as Record<string, ConnectionProfile[]>
-  );
+    }, [] as string[]);
 
-  const groupOrder = localConnections.reduce((acc, conn) => {
-    const group = conn.group || 'Ungrouped';
-    if (!acc.includes(group)) {
-      acc.push(group);
-    }
-    return acc;
-  }, [] as string[]);
-
-  const orderedGroups = groupOrder
-    .map((group) => [group, groupedConnections[group]] as [string, ConnectionProfile[]])
-    .filter(([, groupConns]) => Array.isArray(groupConns) && groupConns.length > 0);
+    return groupOrder
+      .map((group) => [group, grouped[group]] as [string, ConnectionProfile[]])
+      .filter(([, groupConns]) => Array.isArray(groupConns) && groupConns.length > 0);
+  }, [localConnections]);
 
   const normalizedSearch = searchQuery.trim().toLowerCase();
   const isSearching = normalizedSearch.length > 0;
 
-  const filteredGroups = orderedGroups
-    .map(([group, groupConns]) => {
-      if (!isSearching) {
-        return { group, groupConns };
-      }
+  const filteredGroups = useMemo(() => {
+    return orderedGroups
+      .map(([group, groupConns]) => {
+        if (!isSearching) {
+          return { group, groupConns };
+        }
 
-      const groupMatches = group.toLowerCase().includes(normalizedSearch);
-      if (groupMatches) {
-        return { group, groupConns };
-      }
+        const groupMatches = group.toLowerCase().includes(normalizedSearch);
+        if (groupMatches) {
+          return { group, groupConns };
+        }
 
-      const matchedHosts = groupConns.filter((conn) => {
-        const haystack = `${conn.name} ${conn.host} ${conn.username} ${conn.description || ''}`.toLowerCase();
-        return haystack.includes(normalizedSearch);
-      });
+        const matchedHosts = groupConns.filter((conn) => {
+          const haystack = `${conn.name} ${conn.host} ${conn.username} ${conn.description || ''}`.toLowerCase();
+          return haystack.includes(normalizedSearch);
+        });
 
-      return { group, groupConns: matchedHosts };
-    })
-    .filter(({ groupConns }) => groupConns.length > 0);
+        return { group, groupConns: matchedHosts };
+      })
+      .filter(({ groupConns }) => groupConns.length > 0);
+  }, [isSearching, normalizedSearch, orderedGroups]);
 
   const handleAddConnection = () => {
     setNewConnectionGroup(null);

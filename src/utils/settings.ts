@@ -4,6 +4,7 @@ import { app } from 'electron';
 import { decryptCredentials, encryptCredentials } from './encryption';
 
 const SETTINGS_FILE = path.join(app.getPath('userData'), 'settings.json');
+let cachedSettings: AppSettings | null = null;
 
 export interface AppSettings {
   terminalScrollback: number;
@@ -36,10 +37,15 @@ export function getDefaultAppSettings(): AppSettings {
 }
 
 export function loadAppSettings(): AppSettings {
+  if (cachedSettings) {
+    return { ...cachedSettings };
+  }
+
   const defaults = getDefaultAppSettings();
 
   if (!fs.existsSync(SETTINGS_FILE)) {
-    return defaults;
+    cachedSettings = defaults;
+    return { ...defaults };
   }
 
   try {
@@ -69,15 +75,17 @@ export function loadAppSettings(): AppSettings {
       }
     }
 
-    return {
+    cachedSettings = {
       terminalScrollback: safeScrollback,
       terminalFontSize: safeFontSize,
       globalSshKeyPath: typeof parsed.globalSshKeyPath === 'string' ? parsed.globalSshKeyPath : defaults.globalSshKeyPath,
       globalSshKeyPassphrase: decryptedPassphrase,
       globalUsername: typeof parsed.globalUsername === 'string' ? parsed.globalUsername.trim() : defaults.globalUsername,
     };
+    return { ...cachedSettings };
   } catch {
-    return defaults;
+    cachedSettings = defaults;
+    return { ...defaults };
   }
 }
 
@@ -117,5 +125,6 @@ export function saveAppSettings(next: Partial<AppSettings>): AppSettings {
   }
 
   fs.writeFileSync(SETTINGS_FILE, JSON.stringify(stored, null, 2));
-  return merged;
+  cachedSettings = merged;
+  return { ...merged };
 }

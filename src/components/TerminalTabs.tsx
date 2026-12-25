@@ -103,7 +103,7 @@ const MiniTerminalGhost: React.FC<MiniTerminalGhostProps> = ({ tabId, rawContent
       lineHeight: 1.15,
       disableStdin: true,
       convertEol: false,
-      scrollback: 2000,
+      scrollback: 200,
       cursorBlink: false,
     });
 
@@ -130,16 +130,10 @@ const MiniTerminalGhost: React.FC<MiniTerminalGhostProps> = ({ tabId, rawContent
 
   useEffect(() => {
     const term = termRef.current;
-    const fitAddon = fitRef.current;
-    if (!term || !fitAddon) {
+    if (!term) {
       return;
     }
 
-    try {
-      fitAddon.fit();
-    } catch (e) {
-      // Ignore
-    }
     const previous = prevRawRef.current;
 
     if (rawContent.startsWith(previous)) {

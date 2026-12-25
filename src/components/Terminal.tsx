@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { Terminal as XTerm } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
+import { WebglAddon } from '@xterm/addon-webgl';
 import '@xterm/xterm/css/xterm.css';
+import { subscribeTerminalTab } from './terminalEvents';
 
 interface TerminalProps {
   tabId: string;
@@ -15,6 +17,7 @@ const Terminal: React.FC<TerminalProps> = ({ tabId, connectionName, isActive, sc
   const containerRef = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<XTerm | null>(null);
   const fitAddonRef = useRef<FitAddon | null>(null);
+  const webglAddonRef = useRef<WebglAddon | null>(null);
   const isActiveRef = useRef<boolean>(isActive);
   const resizeRafRef = useRef<number | null>(null);
   const lastCopiedSelectionRef = useRef<string>('');
@@ -151,30 +154,20 @@ const Terminal: React.FC<TerminalProps> = ({ tabId, connectionName, isActive, sc
       void window.electron?.ipcRenderer.invoke('clipboard:write-text', selection);
     });
 
-    // Listen for terminal data from main process
-    const handleTerminalData = (_event: any, data: any) => {
-      if (data.tabId === tabId && terminalRef.current) {
-        terminalRef.current.write(data.data);
-      }
-    };
-
-    // Listen for terminal close
-    const handleTerminalClosed = (_event: any, data: any) => {
-      if (data.tabId === tabId && terminalRef.current) {
-        terminalRef.current.write('\r\n\r\n[Connection closed]\r\n');
-      }
-    };
-
-    const handleTerminalReset = (_event: any, data: any) => {
-      if (data.tabId === tabId && terminalRef.current) {
-        terminalRef.current.clear();
-        terminalRef.current.write('[Reconnecting...]\r\n');
-      }
-    };
-
-    const cleanupData = window.electron?.ipcRenderer.on('terminal:data', handleTerminalData);
-    const cleanupClosed = window.electron?.ipcRenderer.on('terminal:closed', handleTerminalClosed);
-    const cleanupReset = window.electron?.ipcRenderer.on('terminal:reset', handleTerminalReset);
+    const cleanupTabEvents = subscribeTerminalTab(tabId, {
+      onData: (data: string) => {
+        terminalRef.current?.write(data);
+      },
+      onClosed: () => {
+        terminalRef.current?.write('\r\n\r\n[Connection closed]\r\n');
+      },
+      onReset: () => {
+        if (terminalRef.current) {
+          terminalRef.current.clear();
+          terminalRef.current.write('[Reconnecting...]\r\n');
+        }
+      },
+    });
 
     // Handle window resize
     const handleResize = () => {
@@ -202,9 +195,13 @@ const Terminal: React.FC<TerminalProps> = ({ tabId, connectionName, isActive, sc
       selectionDisposable.dispose();
       window.removeEventListener('resize', handleResize);
       observer.disconnect();
-      cleanupData?.();
-      cleanupClosed?.();
-      cleanupReset?.();
+      cleanupTabEvents();
+      try {
+        webglAddonRef.current?.dispose();
+      } catch (e) {
+        // Ignore WebGL dispose errors
+      }
+      webglAddonRef.current = null;
       try {
         term.dispose();
       } catch (e) {
@@ -224,8 +221,38 @@ const Terminal: React.FC<TerminalProps> = ({ tabId, connectionName, isActive, sc
   }, [fontSize, scrollback, scheduleFitAndResize]);
 
   useEffect(() => {
+    const term = terminalRef.current;
+
     if (!isActive) {
+      if (webglAddonRef.current) {
+        try {
+          webglAddonRef.current.dispose();
+        } catch (e) {
+          // Ignore WebGL dispose errors
+        }
+        webglAddonRef.current = null;
+      }
       return;
+    }
+
+    if (term && !webglAddonRef.current) {
+      try {
+        const webglAddon = new WebglAddon();
+        webglAddon.onContextLoss(() => {
+          try {
+            webglAddon.dispose();
+          } catch (e) {
+            // Ignore WebGL dispose errors
+          }
+          if (webglAddonRef.current === webglAddon) {
+            webglAddonRef.current = null;
+          }
+        });
+        term.loadAddon(webglAddon);
+        webglAddonRef.current = webglAddon;
+      } catch {
+        // Fallback to default xterm renderer when WebGL2 is unavailable (e.g. VMs, RDP).
+      }
     }
 
     // Fit immediately for responsiveness.

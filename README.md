@@ -190,14 +190,14 @@ terX's built-in updater checks GitHub `releases/latest` for `v<version>` tags an
 
    ```bash
    git add package.json package-lock.json
-   git commit -m "chore: release v1.1.4"
-   git tag -a v1.1.4 -m "Release v1.1.4"
+   git commit -m "chore: release v1.1.6"
+   git tag -a v1.1.6 -m "Release v1.1.6"
    git push origin main --follow-tags
    ```
 
 5. **Publish the GitHub Release**:
-   - Create a new release on GitHub targeting tag `v1.1.4`.
-   - Upload the generated artifacts from `dist/` (keep the `terX-v1.1.4-...` filenames intact so auto-update downloads match).
+   - Create a new release on GitHub targeting tag `v1.1.6`.
+   - Upload the generated artifacts from `dist/` (keep the `terX-v1.1.6-...` filenames intact so auto-update downloads match).
 
 ## 👨‍💻 Developer
 

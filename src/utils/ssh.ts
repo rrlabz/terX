@@ -122,15 +122,23 @@ function getCommandPath(command: string): string {
   }
 }
 
+let cachedSshPath: string | null = null;
+
 function resolveNativeSSHPath(): string {
+  if (cachedSshPath) {
+    return cachedSshPath;
+  }
+
   if (global.process.platform === 'win32') {
     const windowsNativeSSH = 'C:\\Windows\\System32\\OpenSSH\\ssh.exe';
     if (fs.existsSync(windowsNativeSSH)) {
-      return windowsNativeSSH;
+      cachedSshPath = windowsNativeSSH;
+      return cachedSshPath;
     }
   }
 
-  return getCommandPath('ssh');
+  cachedSshPath = getCommandPath('ssh');
+  return cachedSshPath;
 }
 
 function findConnectionKeyByTabId(tabId: string): string | undefined {
@@ -237,6 +245,27 @@ export function registerSSHHandlers(getMainWindow: () => BrowserWindow | null): 
       let keyPassphraseAttempted = false;
       const globalKeyPassphrase = appSettings.globalSshKeyPassphrase || '';
 
+      const DATA_FLUSH_INTERVAL_MS = 10;
+      const DATA_FLUSH_MAX_BYTES = 65536;
+      let pendingData = '';
+      let flushTimer: NodeJS.Timeout | null = null;
+
+      const flushPendingData = () => {
+        if (flushTimer) {
+          clearTimeout(flushTimer);
+          flushTimer = null;
+        }
+        if (!pendingData) {
+          return;
+        }
+        const chunk = pendingData;
+        pendingData = '';
+        if (!isCurrentProcessForKey(key, sshPty) || isConnectionShutdownInProgress) {
+          return;
+        }
+        sendToMainWindow(getMainWindow, 'terminal:data', { tabId, data: chunk });
+      };
+
       sshPty.onData((data: string) => {
         if (!isCurrentProcessForKey(key, sshPty)) {
           return;
@@ -246,7 +275,12 @@ export function registerSSHHandlers(getMainWindow: () => BrowserWindow | null): 
           return;
         }
 
-        sendToMainWindow(getMainWindow, 'terminal:data', { tabId, data });
+        pendingData += data;
+        if (pendingData.length >= DATA_FLUSH_MAX_BYTES) {
+          flushPendingData();
+        } else if (!flushTimer) {
+          flushTimer = setTimeout(flushPendingData, DATA_FLUSH_INTERVAL_MS);
+        }
 
         if (!keyPassphraseAttempted && globalKeyPassphrase) {
           const isPassphrasePrompt = /enter\s+passphrase\s+for\s+key|passphrase\s+for\s+key/i.test(data);
@@ -268,9 +302,15 @@ export function registerSSHHandlers(getMainWindow: () => BrowserWindow | null): 
 
       sshPty.onExit(({ exitCode }) => {
         if (!isCurrentProcessForKey(key, sshPty)) {
+          if (flushTimer) {
+            clearTimeout(flushTimer);
+            flushTimer = null;
+          }
+          pendingData = '';
           return;
         }
 
+        flushPendingData();
         if (!isConnectionShutdownInProgress) {
           sendToMainWindow(getMainWindow, 'terminal:closed', { tabId, code: exitCode });
         }
