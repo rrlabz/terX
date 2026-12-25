@@ -106,6 +106,7 @@ const Terminal: React.FC<TerminalProps> = ({ tabId, connectionName, isActive, sc
       lineHeight: 1.2,
       scrollback: Math.max(500, Math.min(200000, scrollback || 10000)),
       convertEol: false,
+      macOptionClickForcesSelection: true,
     });
 
     const fitAddon = new FitAddon();
