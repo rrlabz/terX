@@ -142,7 +142,8 @@ export function saveConnection(connection: ConnectionProfile): void {
   if (fs.existsSync(CREDENTIALS_FILE)) {
     try {
       const data = fs.readFileSync(CREDENTIALS_FILE, 'utf8');
-      connections = JSON.parse(data);
+      const parsed = JSON.parse(data);
+      connections = Array.isArray(parsed) ? parsed : [];
     } catch {
       // File is corrupted — start fresh rather than crash
       connections = [];
@@ -180,8 +181,17 @@ export function loadConnections(): ConnectionProfile[] {
   if (!fs.existsSync(CREDENTIALS_FILE)) {
     return [];
   }
-  const data = fs.readFileSync(CREDENTIALS_FILE, 'utf8');
-  const parsed = JSON.parse(data) as ConnectionProfile[];
+  let parsed: ConnectionProfile[];
+  try {
+    const data = fs.readFileSync(CREDENTIALS_FILE, 'utf8');
+    const raw = JSON.parse(data);
+    if (!Array.isArray(raw)) {
+      return [];
+    }
+    parsed = raw as ConnectionProfile[];
+  } catch {
+    return [];
+  }
 
   return parsed.map((connection) => {
     if (!connection.password || !looksEncrypted(connection.password)) {

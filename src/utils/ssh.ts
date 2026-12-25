@@ -23,8 +23,6 @@ interface ActiveConnection {
   id: string;
   process: pty.IPty;
   connected: boolean;
-  lastInput?: string;
-  lastInputAt?: number;
 }
 
 export interface ShutdownConnectionsProgress {
@@ -232,7 +230,7 @@ export function registerSSHHandlers(getMainWindow: () => BrowserWindow | null): 
       // Send immediate status so user sees progress in the terminal tab.
       sendToMainWindow(getMainWindow, 'terminal:data', {
         tabId,
-        data: `[SSH] Starting native OpenSSH: ${commandPath}\n`,
+        data: `[SSH] Starting native OpenSSH: ${commandPath}\r\n`,
       });
 
       let passwordAttempted = false;
@@ -283,8 +281,6 @@ export function registerSSHHandlers(getMainWindow: () => BrowserWindow | null): 
         id: key,
         process: sshPty,
         connected: true,
-        lastInput: undefined,
-        lastInputAt: 0,
       });
 
       return { success: true, connectionKey: key, command };
@@ -311,14 +307,6 @@ export function registerSSHHandlers(getMainWindow: () => BrowserWindow | null): 
       const conn = activeConnections.get(key);
       if (conn) {
         try {
-          const now = Date.now();
-          const isDuplicateBurst = conn.lastInput === input && now - (conn.lastInputAt || 0) < 15;
-          if (isDuplicateBurst) {
-            return;
-          }
-
-          conn.lastInput = input;
-          conn.lastInputAt = now;
           conn.process.write(input);
         } catch (error) {
           console.error('Failed to write to stdin:', error);

@@ -98,11 +98,11 @@ const MiniTerminalGhost: React.FC<MiniTerminalGhostProps> = ({ tabId, rawContent
         brightCyan: '#61D6D6',
         brightWhite: '#F2F2F2',
       },
-      fontFamily: 'Consolas, "Lucida Console", monospace',
+      fontFamily: '"SF Mono", Menlo, Monaco, "Cascadia Mono", Consolas, "Lucida Console", monospace',
       fontSize: 10,
       lineHeight: 1.15,
       disableStdin: true,
-      convertEol: true,
+      convertEol: false,
       scrollback: 2000,
       cursorBlink: false,
     });
@@ -198,6 +198,15 @@ const TerminalTabs: React.FC<TerminalTabsProps> = ({
     });
   }, [selectedTab, tabArray.length]);
 
+  useEffect(() => {
+    return () => {
+      if (hoverTimerRef.current !== null) {
+        window.clearTimeout(hoverTimerRef.current);
+        hoverTimerRef.current = null;
+      }
+    };
+  }, []);
+
   const closeContextMenu = () => {
     setContextMenu(null);
   };
@@ -216,8 +225,14 @@ const TerminalTabs: React.FC<TerminalTabsProps> = ({
       hoverTimerRef.current = null;
     }
 
+    const previewWidth = Math.min(360, window.innerWidth * 0.46);
+    const previewHeight = 250;
+    const margin = 8;
+    const clampedX = Math.min(Math.max(margin, x), Math.max(margin, window.innerWidth - previewWidth - margin));
+    const clampedY = Math.min(Math.max(margin, y), Math.max(margin, window.innerHeight - previewHeight - margin));
+
     hoverTimerRef.current = window.setTimeout(() => {
-      setGhostPreview({ tabId, x, y });
+      setGhostPreview({ tabId, x: clampedX, y: clampedY });
       hoverTimerRef.current = null;
     }, HOVER_PREVIEW_DELAY_MS);
   };

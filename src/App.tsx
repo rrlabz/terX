@@ -41,6 +41,8 @@ const App: React.FC = () => {
   });
   const [toasts, setToasts] = useState<AppToast[]>([]);
   const toastIdRef = useRef(0);
+  const tabCounterRef = useRef(0);
+  const connectingIdsRef = useRef<Set<string>>(new Set());
 
   // Stable getter callbacks for preview data. TerminalTabs calls these
   // on-demand (ghost tooltip render) instead of receiving the full data
@@ -249,8 +251,13 @@ const App: React.FC = () => {
       return;
     }
 
-    const tabId = `${connection.id}-${Date.now()}`;
-    
+    if (connectingIdsRef.current.has(connection.id)) {
+      return;
+    }
+    connectingIdsRef.current.add(connection.id);
+
+    const tabId = `${connection.id}-${Date.now()}-${++tabCounterRef.current}`;
+
     // Initiate SSH connection
     try {
       const result = await window.electron?.ipcRenderer.invoke('ssh:connect', connection, tabId);
@@ -271,11 +278,13 @@ const App: React.FC = () => {
       const errorMsg = (error as Error).message;
       console.error('Connection failed:', error);
       setError(errorMsg);
+    } finally {
+      connectingIdsRef.current.delete(connection.id);
     }
   };
 
   const handleConnectDuplicate = async (connection: ConnectionProfile) => {
-    const tabId = `${connection.id}-${Date.now()}`;
+    const tabId = `${connection.id}-${Date.now()}-${++tabCounterRef.current}`;
 
     try {
       const result = await window.electron?.ipcRenderer.invoke('ssh:connect', connection, tabId);
@@ -300,9 +309,13 @@ const App: React.FC = () => {
   };
 
   const handleDisconnect = useCallback((tabId: string) => {
-    const newTabs = new Map(activeTabs);
-    newTabs.delete(tabId);
-    setActiveTabs(newTabs);
+    let nextSelectedTab: string | null | undefined;
+    setActiveTabs((prevTabs) => {
+      const newTabs = new Map(prevTabs);
+      newTabs.delete(tabId);
+      nextSelectedTab = newTabs.size > 0 ? Array.from(newTabs.keys())[0] : null;
+      return newTabs;
+    });
 
     // Clean preview refs.
     const { [tabId]: _t, ...restText } = tabPreviewTextRef.current;
@@ -310,15 +323,18 @@ const App: React.FC = () => {
     const { [tabId]: _r, ...restRaw } = tabPreviewRawRef.current;
     tabPreviewRawRef.current = restRaw;
 
-    if (selectedTab === tabId) {
-      setSelectedTab(newTabs.size > 0 ? Array.from(newTabs.keys())[0] : null);
-    }
+    setSelectedTab((prevSelected) => {
+      if (prevSelected !== tabId) {
+        return prevSelected;
+      }
+      return nextSelectedTab !== undefined ? nextSelectedTab : null;
+    });
 
     // Fire-and-forget: disconnect in background.
     window.electron?.ipcRenderer.invoke('ssh:disconnect', tabId).catch((error) => {
       console.error('Disconnect failed:', error);
     });
-  }, [activeTabs, selectedTab]);
+  }, []);
 
   const handleDisconnectAll = () => {
     const tabIds = Array.from(activeTabs.keys());

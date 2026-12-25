@@ -155,15 +155,17 @@ export async function downloadAndInstallUpdate(
 sleep 2
 
 # Force kill if still running
-killall terx 2>/dev/null || true
+killall terX 2>/dev/null || true
 
-rm -rf "${currentAppPath}"
-cp -R "${newAppPath}" "${currentAppPath}"
-open "${currentAppPath}"
+if [ -d "${newAppPath}" ]; then
+  rm -rf "${currentAppPath}"
+  cp -R "${newAppPath}" "${currentAppPath}"
+  open "${currentAppPath}"
+fi
 
 rm -rf "${extractDir}"
-rm "${tempPath}"
-rm "$0"
+rm -f "${tempPath}"
+rm -f "$0"
 `;
     fs.writeFileSync(scriptPath, scriptContent, { mode: 0o755 });
     

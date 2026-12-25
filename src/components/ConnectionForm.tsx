@@ -57,11 +57,17 @@ const ConnectionForm: React.FC<ConnectionFormProps> = ({ connection, initialGrou
     const payload: ConnectionProfile = {
       ...formData,
       port: normalizedPort,
+      password: authType === 'password' ? formData.password : undefined,
+      privateKeyPath: authType === 'key' ? formData.privateKeyPath : undefined,
     };
 
     try {
       setFormError(null);
-      await window.electron?.ipcRenderer.invoke('connections:save', payload);
+      const result = await window.electron?.ipcRenderer.invoke('connections:save', payload);
+      if (!result?.success) {
+        setFormError(result?.error || 'Failed to save connection. Please try again.');
+        return;
+      }
       await onSubmit(payload);
     } catch (error) {
       console.error('Failed to save connection:', error);
@@ -165,7 +171,15 @@ const ConnectionForm: React.FC<ConnectionFormProps> = ({ connection, initialGrou
             <label>Authentication</label>
             <select
               value={authType}
-              onChange={(e) => setAuthType(e.target.value as 'password' | 'key')}
+              onChange={(e) => {
+                const nextType = e.target.value as 'password' | 'key';
+                setAuthType(nextType);
+                setFormData((prev) => ({
+                  ...prev,
+                  password: nextType === 'password' ? prev.password : undefined,
+                  privateKeyPath: nextType === 'key' ? prev.privateKeyPath : undefined,
+                }));
+              }}
             >
               <option value="password">Password</option>
               <option value="key">Private Key</option>

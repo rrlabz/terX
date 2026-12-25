@@ -311,6 +311,8 @@ function createWindow() {
     height: 900,
     minWidth: 720,
     minHeight: 460,
+    backgroundColor: '#101010',
+    show: false,
     frame: false,
     titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
     trafficLightPosition: { x: 12, y: 12 },
@@ -331,6 +333,13 @@ function createWindow() {
     ? `file://${path.join(__dirname, '../../build/index.html')}`
     : 'http://127.0.0.1:3000';
 
+  mainWindow.once('ready-to-show', () => {
+    mainWindow?.show();
+    if (!isProduction) {
+      mainWindow?.webContents.openDevTools();
+    }
+  });
+
   mainWindow.loadURL(startUrl);
 
   if (process.platform === 'darwin' && appIconPath && app.dock && !appIconPath.endsWith('.icns')) {
@@ -339,10 +348,6 @@ function createWindow() {
     } catch (err) {
       // Ignore: Electron often fails to dynamically set dock icon with nativeImage.
     }
-  }
-
-  if (!isProduction) {
-    mainWindow.webContents.openDevTools();
   }
 
   mainWindow.on('close', (event) => {
@@ -380,6 +385,7 @@ function openSettingsWindow(): void {
     height: 520,
     minWidth: 460,
     minHeight: 400,
+    backgroundColor: '#101010',
     frame: false,
     titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
     trafficLightPosition: { x: 12, y: 12 },
@@ -442,6 +448,7 @@ function openImportExportWindow(): void {
     height: 640,
     minWidth: 620,
     minHeight: 500,
+    backgroundColor: '#101010',
     frame: false,
     titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
     trafficLightPosition: { x: 12, y: 10 },

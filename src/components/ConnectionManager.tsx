@@ -219,7 +219,12 @@ const ConnectionManager: React.FC<ConnectionManagerProps> = ({
     }
 
     try {
-      await window.electron?.ipcRenderer.invoke('connections:delete', hostId);
+      const result = await window.electron?.ipcRenderer.invoke('connections:delete', hostId);
+      if (!result?.success) {
+        onError?.(result?.error || 'Failed to delete host');
+        setContextMenu(null);
+        return;
+      }
       const updated = localConnections.filter((conn) => conn.id !== hostId);
       setLocalConnections(updated);
       if (selectedConnectionId === hostId) {
@@ -228,6 +233,7 @@ const ConnectionManager: React.FC<ConnectionManagerProps> = ({
       onConnectionsUpdate();
     } catch (error) {
       console.error('Failed to delete host:', error);
+      onError?.('Failed to delete host');
     }
 
     setContextMenu(null);

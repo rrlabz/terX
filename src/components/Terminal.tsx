@@ -101,11 +101,11 @@ const Terminal: React.FC<TerminalProps> = ({ tabId, connectionName, isActive, sc
         brightCyan: '#61D6D6',
         brightWhite: '#F2F2F2',
       },
-      fontFamily: 'Consolas, "Lucida Console", monospace',
+      fontFamily: '"SF Mono", Menlo, Monaco, "Cascadia Mono", Consolas, "Lucida Console", monospace',
       fontSize: Math.max(8, Math.min(32, fontSize || 12)),
       lineHeight: 1.2,
       scrollback: Math.max(500, Math.min(200000, scrollback || 10000)),
-      convertEol: true,
+      convertEol: false,
     });
 
     const fitAddon = new FitAddon();
@@ -114,11 +114,6 @@ const Terminal: React.FC<TerminalProps> = ({ tabId, connectionName, isActive, sc
     term.open(containerRef.current);
     terminalRef.current = term;
     fitAddonRef.current = fitAddon;
-
-    // Send dimension updates to the backend automatically whenever xterm calculates a new grid size.
-    const resizeDisposable = term.onResize(({ cols, rows }) => {
-      window.electron?.ipcRenderer.invoke('terminal:resize', { tabId, cols, rows });
-    });
 
     // Delay initial fit so layout is ready.
     const initialFitTimer = window.setTimeout(() => {
@@ -165,14 +160,14 @@ const Terminal: React.FC<TerminalProps> = ({ tabId, connectionName, isActive, sc
     // Listen for terminal close
     const handleTerminalClosed = (_event: any, data: any) => {
       if (data.tabId === tabId && terminalRef.current) {
-        terminalRef.current.write('\n\n[Connection closed]\n');
+        terminalRef.current.write('\r\n\r\n[Connection closed]\r\n');
       }
     };
 
     const handleTerminalReset = (_event: any, data: any) => {
       if (data.tabId === tabId && terminalRef.current) {
         terminalRef.current.clear();
-        terminalRef.current.write('[Reconnecting...]\n');
+        terminalRef.current.write('[Reconnecting...]\r\n');
       }
     };
 
@@ -202,7 +197,6 @@ const Terminal: React.FC<TerminalProps> = ({ tabId, connectionName, isActive, sc
         cancelAnimationFrame(resizeRafRef.current);
         resizeRafRef.current = null;
       }
-      resizeDisposable.dispose();
       inputDisposable.dispose();
       selectionDisposable.dispose();
       window.removeEventListener('resize', handleResize);
